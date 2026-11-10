@@ -3,14 +3,8 @@
   stdenv,
   cmake,
   pkg-config,
-  aquamarine,
-  cairo,
   glaze,
-  hyprgraphics,
   hyprtoolkit,
-  hyprutils,
-  libdrm,
-  pixman,
   version ? "git",
 }:
 stdenv.mkDerivation {
@@ -25,14 +19,8 @@ stdenv.mkDerivation {
   ];
 
   buildInputs = [
-    aquamarine
-    cairo
     (glaze.override { enableSSL = false; })
-    hyprgraphics
     hyprtoolkit
-    hyprutils
-    libdrm
-    pixman
   ];
 
   meta = {

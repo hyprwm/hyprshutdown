@@ -213,13 +213,6 @@ bool CAppState::init() {
             g_logger->log(LOG_ERR, "Can't get children: no HIS");
     }
 
-    // exit them if not dry run
-    if (!m_dryRun) {
-        for (const auto& e : m_apps) {
-            e->quit();
-        }
-    }
-
     return true;
 }
 
@@ -293,9 +286,9 @@ void CAppState::killAllApps() const {
     }
 }
 
-void CAppState::reexitApps() const {
+void CAppState::exitApps() const {
     if (m_dryRun) {
-        g_logger->log(LOG_TRACE, "CAppState::reexitApps: ignoring, dry run");
+        g_logger->log(LOG_TRACE, "CAppState::exitApps: ignoring, dry run");
         return;
     }
 

@@ -27,6 +27,7 @@ class CMonitorState {
     CMonitorState(CMonitorState&&)      = delete;
 
     void        update();
+    void        updateDelay();
 
     std::string m_monitorName;
 
@@ -40,7 +41,7 @@ class CMonitorState {
     SP<Hyprtoolkit::CTextElement>         m_topText;
     SP<Hyprtoolkit::CTextElement>         m_subText;
     SP<Hyprtoolkit::CRowLayoutElement>    m_buttonLayout;
-    SP<Hyprtoolkit::CButtonElement>       m_forceQuit, m_cancel;
+    SP<Hyprtoolkit::CButtonElement>       m_forceQuit, m_cancel, m_skipDelay;
 
     SP<Hyprtoolkit::CNullElement>         m_appListNull;
     SP<Hyprtoolkit::CRectangleElement>    m_appListRect;
@@ -64,12 +65,13 @@ class CUI {
     CUI();
     ~CUI();
 
-    bool                       run();
-    SP<Hyprtoolkit::IBackend>  backend();
+    bool                                                              run();
+    SP<Hyprtoolkit::IBackend>                                         backend();
 
-    bool                       m_noExit = false;
-    std::optional<std::string> m_postExitCmd;
-    std::string                m_shutdownLabel;
+    bool                                                              m_noExit = false;
+    std::optional<std::string>                                        m_postExitCmd;
+    std::optional<std::chrono::time_point<std::chrono::system_clock>> m_startTime;
+    std::string                                                       m_shutdownLabel;
 
   private:
     void                           registerOutput(const SP<Hyprtoolkit::IOutput>& mon);
@@ -81,6 +83,7 @@ class CUI {
     ASP<Hyprtoolkit::CTimer>       m_updateTimer;
 
     std::vector<UP<CMonitorState>> m_states;
+    bool                           m_initalQuit;
 
     struct {
         Hyprutils::Signal::CHyprSignalListener newMon;

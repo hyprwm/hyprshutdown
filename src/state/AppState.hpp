@@ -36,7 +36,7 @@ namespace State {
       public:
         CAppState()  = default;
         ~CAppState() = default;
-        
+
         bool m_useLua = false;
 
         CAppState(const CAppState&) = delete;
@@ -47,7 +47,7 @@ namespace State {
         bool                         updateState();
         float                        secondsPassed() const;
         void                         killAllApps() const;
-        void                         reexitApps() const;
+        void                         exitApps() const;
 
         const std::vector<UP<CApp>>& apps() const;
 

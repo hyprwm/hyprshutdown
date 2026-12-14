@@ -253,19 +253,25 @@ void CUI::setTimer() {
     m_updateTimer = m_backend->addTimer(
         std::chrono::milliseconds(150),
         [this](ASP<Hyprtoolkit::CTimer> timer, void* d) {
-            if (State::state()->apps().empty()) {
-                exit(true);
-                return;
-            }
-
             if (!m_initalQuit) {
                 if (!g_ui->m_startTime.has_value() || std::chrono::system_clock::now() >= g_ui->m_startTime.value()) {
                     g_logger->log(LOG_DEBUG, "Closing apps after delay");
                     State::state()->exitApps();
                     m_initalQuit = true;
                 }
-            } else
-                counter++;
+                for (const auto& s : m_states) {
+                    s->updateDelay();
+                }
+                setTimer();
+                return;
+            }
+
+            if (State::state()->apps().empty()) {
+                exit(true);
+                return;
+            }
+
+            counter++;
 
             if (counter > COUNTER_MAX) {
                 g_logger->log(LOG_DEBUG, "Re-closing apps");
@@ -274,9 +280,6 @@ void CUI::setTimer() {
             }
 
             if (!State::state()->updateState()) {
-                for (const auto& s : m_states) {
-                    s->updateDelay();
-                }
                 setTimer();
                 return; // no changes
             }

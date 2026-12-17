@@ -44,6 +44,7 @@ int main(int argc, const char** argv, const char** envp) {
     ASSERT(parser.registerStringOption("post-cmd", "p", "Set a command ran after all apps and Hyprland shut down"));
     ASSERT(parser.registerBoolOption("verbose", "", "Enable more logging"));
     ASSERT(parser.registerBoolOption("no-fork", "", "Do not fork/daemonize (run in foreground)"));
+    ASSERT(parser.registerIntOption("delay", "d", "Delay quiting apps (in seconds)"));
     ASSERT(parser.registerIntOption("vt", "", "Switch to VT N after Hyprland exits (fixes NVIDIA+SDDM black screen)"));
     ASSERT(parser.registerBoolOption("help", "h", "Show the help menu"));
 
@@ -87,6 +88,11 @@ int main(int argc, const char** argv, const char** envp) {
     g_ui->m_noExit        = parser.getBool("no-exit").value_or(false) || State::state()->m_dryRun;
     g_ui->m_shutdownLabel = parser.getString("top-label").value_or("Shutting down...");
     g_ui->m_postExitCmd   = parser.getString("post-cmd");
+    g_ui->m_startTime     = parser.getInt("delay").and_then([](int d) {
+        if (d < 0)
+            d = 0;
+        return std::make_optional(std::chrono::system_clock::now() + std::chrono::seconds(d));
+    });
 
     // Capture VT switch option before running UI
     auto vtSwitch = parser.getInt("vt");

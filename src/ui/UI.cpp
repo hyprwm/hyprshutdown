@@ -115,7 +115,6 @@ CMonitorState::CMonitorState(SP<Hyprtoolkit::IOutput> output) : m_monitorName(ou
                     ->commence();
 
     m_subText = Hyprtoolkit::CTextBuilder::begin()
-                    ->text("Waiting for your apps to exit.\n<i>You can force quit Hyprland, but that risks losing unsaved progress.</i>")
                     ->color([] { return g_ui->backend()->getPalette()->m_colors.text; })
                     ->fontSize(Hyprtoolkit::CFontSize{Hyprtoolkit::CFontSize::HT_FONT_TEXT})
                     ->commence();
@@ -160,7 +159,18 @@ CMonitorState::CMonitorState(SP<Hyprtoolkit::IOutput> output) : m_monitorName(ou
 
     m_cancel = makeButton("Cancel", [](auto) { g_ui->exit(false); }, 8.F);
 
+    m_skipDelay = makeButton(
+        "Skip delay",
+        [](auto) {
+            using namespace std::chrono;
+            g_ui->m_startTime = time_point<system_clock>::min();
+        },
+        8.F);
+    if (!g_ui->m_startTime.has_value())
+        m_skipDelay->setVisible(false);
+
     m_buttonLayout->addChild(m_cancel);
+    m_buttonLayout->addChild(m_skipDelay);
     m_buttonLayout->addChild(m_forceQuit);
 
     m_window->m_rootElement->addChild(m_bg);
@@ -184,6 +194,19 @@ CMonitorState::CMonitorState(SP<Hyprtoolkit::IOutput> output) : m_monitorName(ou
     m_window->open();
 }
 
+void CMonitorState::updateDelay() {
+    const auto NOW     = std::chrono::system_clock::now();
+    const bool STARTED = g_ui->m_startTime.has_value() ? NOW >= g_ui->m_startTime.value() : true;
+
+    if (g_ui->m_startTime.has_value() && !STARTED)
+        m_subText->setText(std::format("Remaining delay: {}s", std::chrono::ceil<std::chrono::seconds>(g_ui->m_startTime.value() - NOW).count()));
+    else
+        m_subText->setText("Waiting for your apps to exit.\n<i>You can force quit Hyprland, but that risks losing unsaved progress.</i>");
+
+    if (g_ui->m_startTime.has_value() && STARTED)
+        m_skipDelay->setEnabled(false);
+}
+
 void CMonitorState::update() {
     m_apps.clear();
     m_appListLayout->clearChildren();
@@ -194,6 +217,8 @@ void CMonitorState::update() {
         m_apps.emplace_back(makeUnique<SAppListApp>(APP->m_class, APP->m_title));
         m_appListLayout->addChild(m_apps.back()->m_null);
     }
+
+    updateDelay();
 }
 
 void CUI::registerOutput(const SP<Hyprtoolkit::IOutput>& mon) {
@@ -228,6 +253,19 @@ void CUI::setTimer() {
     m_updateTimer = m_backend->addTimer(
         std::chrono::milliseconds(150),
         [this](ASP<Hyprtoolkit::CTimer> timer, void* d) {
+            if (!m_initalQuit) {
+                if (!g_ui->m_startTime.has_value() || std::chrono::system_clock::now() >= g_ui->m_startTime.value()) {
+                    g_logger->log(LOG_DEBUG, "Closing apps after delay");
+                    State::state()->exitApps();
+                    m_initalQuit = true;
+                }
+                for (const auto& s : m_states) {
+                    s->updateDelay();
+                }
+                setTimer();
+                return;
+            }
+
             if (State::state()->apps().empty()) {
                 exit(true);
                 return;
@@ -238,7 +276,7 @@ void CUI::setTimer() {
             if (counter > COUNTER_MAX) {
                 g_logger->log(LOG_DEBUG, "Re-closing apps");
                 counter = 0;
-                State::state()->reexitApps();
+                State::state()->exitApps();
             }
 
             if (!State::state()->updateState()) {
@@ -264,6 +302,12 @@ bool CUI::run() {
 
     if (!m_backend)
         return false;
+
+    m_initalQuit = !m_startTime.has_value();
+    if (m_initalQuit) {
+        g_logger->log(LOG_DEBUG, "Closing apps");
+        State::state()->exitApps();
+    }
 
     {
         const auto MONITORS = m_backend->getOutputs();
